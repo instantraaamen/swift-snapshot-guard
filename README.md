@@ -155,7 +155,7 @@ swift run snapshot-guard fetch --xcresult Test.xcresult --snapshots-dir Tests/__
 - `--include-mismatched` also takes the snapshots that did not match. After an intended change, that adopts what the screens look like now, without deleting references first.
 - It takes `png`, `txt` and `bin` files, the types the built-in strategies write. Add the type of your own strategy with `--file-extension json`.
 - `--dry-run` lists what would be written, and `--verbose` lists what is left out and why.
-- `--xcode-cloud` downloads the result bundle of an Xcode Cloud build, with `--workflow` and `--build` to choose it. It needs an App Store Connect API key in `APP_STORE_CONNECT_API_KEY_KEY_ID`, `APP_STORE_CONNECT_API_KEY_ISSUER_ID` and `APP_STORE_CONNECT_API_KEY_KEY_FILEPATH`, the names fastlane uses.
+- `--xcode-cloud` downloads the result bundle of an Xcode Cloud build, with `--workflow` and `--build` to choose it. Without `--build` it is the newest one that is not of a pull request. It needs an App Store Connect API key in `APP_STORE_CONNECT_API_KEY_KEY_ID`, `APP_STORE_CONNECT_API_KEY_ISSUER_ID` and `APP_STORE_CONNECT_API_KEY_KEY_FILEPATH`, the names fastlane uses.
 
 The names and contents of attachments come from the code that ran in the test. Do not fetch from a build of code you have not looked at.
 

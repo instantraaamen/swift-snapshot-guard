@@ -89,6 +89,13 @@ import Testing
 
     let withJSON = BaselinePlanner.plan(manifest: manifest, fileExtensions: ["json"])
     #expect(withJSON.placements.map(\.fileName) == ["value.json"])
+    let written = BaselinePlanner.plan(manifest: manifest, fileExtensions: [".JSON"])
+    #expect(written.placements.map(\.fileName) == ["value.json"])
+
+    let upperCase = BaselinePlanner.plan(manifest: [
+      entry("Tests/test()", ["recorded~Tests~value_0_\(uuid).PNG"])
+    ])
+    #expect(upperCase.placements.map(\.fileName) == ["value.PNG"])
   }
 
   @Test func doesNotReplaceADirectory() throws {

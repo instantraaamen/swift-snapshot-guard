@@ -126,6 +126,12 @@ struct Fetch: AsyncParsableCommand {
         "\(mismatched) snapshot(s) did not match their reference. Pass --include-mismatched to adopt them."
       )
     }
+    let otherTypes = plan.skipped.filter { $0.reason.hasPrefix("not a file type") }.count
+    if otherTypes > 0 {
+      print(
+        "\(otherTypes) attachment(s) are not of a file type to take. See them with --verbose, and add a type with --file-extension."
+      )
+    }
     if dryRun {
       for placement in placements {
         print("\(placement.directory)/\(placement.fileName) (\(placement.kind.rawValue))")

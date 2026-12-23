@@ -70,6 +70,9 @@ public enum BaselinePlanner {
     var placements: [BaselinePlacement] = []
     var skipped: [BaselinePlan.Skipped] = []
     var taken = Set<String>()
+    // As a person may write them: "json", ".json" or "JSON".
+    let fileExtensions = Set(
+      fileExtensions.map { ($0.hasPrefix(".") ? String($0.dropFirst()) : $0).lowercased() })
 
     for entry in manifest {
       for attachment in entry.attachments {
@@ -100,7 +103,7 @@ public enum BaselinePlanner {
           continue
         }
         let fileExtension = (parsed.fileName as NSString).pathExtension
-        guard fileExtensions.contains(fileExtension) else {
+        guard fileExtensions.contains(fileExtension.lowercased()) else {
           skip("not a file type to take: \(fileExtension.isEmpty ? "none" : fileExtension)")
           continue
         }
