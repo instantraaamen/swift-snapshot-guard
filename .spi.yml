@@ -1,5 +1,12 @@
 version: 1
 builder:
   configs:
-    - documentation_targets: [SnapshotGuard, SnapshotGuardTools]
-      platform: ios
+    # Only the library is built for these. Left alone, the index builds every target of the
+    # package, and the command line tool and what it is built from only build for macOS.
+    - platform: ios
+      scheme: SnapshotGuard
+      documentation_targets: [SnapshotGuard]
+    - platform: tvos
+      scheme: SnapshotGuard
+    - platform: visionos
+      scheme: SnapshotGuard
