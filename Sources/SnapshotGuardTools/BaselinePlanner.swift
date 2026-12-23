@@ -49,6 +49,9 @@ public struct BaselinePlan: Equatable, Sendable {
 /// `<kind>~<directory>~<reference file name>`. The kind says what the file is, so nothing has
 /// to be guessed from what a name looks like.
 public enum BaselinePlanner {
+  /// The file types the strategies of the library write.
+  public static let defaultFileExtensions: Set<String> = ["png", "txt", "bin"]
+
   /// Decides which attachments become references.
   ///
   /// - Parameters:
@@ -57,8 +60,12 @@ public enum BaselinePlanner {
   ///     after an intended change, to adopt what the screens look like now.
   ///   - directorySuffix: When set, only directories whose name ends with this text are
   ///     considered.
+  ///   - fileExtensions: The file types to take. An attachment is named by the code that ran in
+  ///     the test, and the snapshots directory usually lies among the sources of a test target,
+  ///     where a `.swift` file would be compiled into the next test run.
   public static func plan(
-    manifest: [ManifestEntry], includeMismatched: Bool = false, directorySuffix: String? = nil
+    manifest: [ManifestEntry], includeMismatched: Bool = false, directorySuffix: String? = nil,
+    fileExtensions: Set<String> = defaultFileExtensions
   ) -> BaselinePlan {
     var placements: [BaselinePlacement] = []
     var skipped: [BaselinePlan.Skipped] = []
@@ -92,6 +99,11 @@ public enum BaselinePlanner {
           skip("only there to look at (\(parsed.kind))")
           continue
         }
+        let fileExtension = (parsed.fileName as NSString).pathExtension
+        guard fileExtensions.contains(fileExtension) else {
+          skip("not a file type to take: \(fileExtension.isEmpty ? "none" : fileExtension)")
+          continue
+        }
         // A retried test attaches its snapshot again. Every attempt produced it the same way,
         // so the first one is as good as any.
         guard taken.insert("\(parsed.directory)/\(parsed.fileName)").inserted else {
@@ -118,9 +130,6 @@ public enum BaselinePlanner {
     guard parts.count == 3, !parts[0].isEmpty, !parts[1].isEmpty, !parts[2].isEmpty else {
       return nil
     }
-    // Neither part may leave the directory it is placed in.
-    guard !parts[1].contains("/"), !parts[2].contains("/"), parts[1] != "..", parts[2] != ".."
-    else { return nil }
     var fileName = parts[2]
     if let suffix = fileName.range(
       of: #"_\d+_[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?=(\.[A-Za-z0-9]+)?$)"#,
@@ -128,10 +137,24 @@ public enum BaselinePlanner {
     {
       fileName.removeSubrange(suffix)
     }
+    // Checked last: "..", followed by the counter and the UUID, only becomes ".." here.
+    guard isFileName(parts[1]), isFileName(fileName) else { return nil }
     return (parts[0], parts[1], fileName)
   }
 
+  /// Whether the text names something inside the directory it is appended to.
+  private static func isFileName(_ text: String) -> Bool {
+    guard !text.isEmpty, text != ".", text != ".." else { return false }
+    // By scalar, because a slash followed by a combining mark is not equal to "/" as a character
+    // and still separates two directories.
+    return text.unicodeScalars.allSatisfy {
+      $0 != "/" && $0.properties.generalCategory != .control
+    }
+  }
+
   /// Copies the planned references into `snapshotsDirectory/<directory>/`.
+  ///
+  /// A file that is in the way is replaced. A directory is not.
   ///
   /// - Returns: The files that were written.
   @discardableResult
@@ -146,7 +169,11 @@ public enum BaselinePlanner {
       let directory = snapshotsDirectory.appendingPathComponent(placement.directory)
       try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
       let destination = directory.appendingPathComponent(placement.fileName)
-      if fileManager.fileExists(atPath: destination.path) {
+      var isDirectory: ObjCBool = false
+      if fileManager.fileExists(atPath: destination.path, isDirectory: &isDirectory) {
+        guard !isDirectory.boolValue else {
+          throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: destination.path])
+        }
         try fileManager.removeItem(at: destination)
       }
       try fileManager.copyItem(

@@ -29,7 +29,8 @@ public struct XcodeCloud: Sendable {
     public var product: String?
     /// The workflow name. `nil` accepts any workflow.
     public var workflow: String?
-    /// The build number. `nil` picks the latest build that has finished.
+    /// The build number. `nil` picks the latest build that has finished and was not made for a
+    /// pull request.
     public var build: Int?
 
     public init(product: String? = nil, workflow: String? = nil, build: Int? = nil) {
@@ -76,11 +77,10 @@ public struct XcodeCloud: Sendable {
     for source in sources {
       let found = try await client.firstMatch(source, query: ["sort": "-number", "limit": "50"]) {
         run -> (id: String, number: Int)? in
-        guard let number = run.attributes?.number else { return nil }
-        if let wanted = query.build {
-          return number == wanted ? (run.id, number) : nil
-        }
-        return run.attributes?.executionProgress == "COMPLETE" ? (run.id, number) : nil
+        guard let attributes = run.attributes, let number = attributes.number,
+          Self.matches(attributes, build: query.build)
+        else { return nil }
+        return (run.id, number)
       }
       if let found, found.number > (best?.number ?? .min) { best = found }
     }
@@ -117,6 +117,15 @@ public struct XcodeCloud: Sendable {
       )
     }
     return archive
+  }
+
+  /// Whether a build is the one asked for, or one to pick when none was asked for.
+  ///
+  /// The build of a pull request ran code that nobody may have looked at yet, and its snapshots
+  /// are what that code says they are. It is only taken when it was asked for by number.
+  static func matches(_ run: APIDocument.Attributes, build: Int?) -> Bool {
+    if let build { return run.number == build }
+    return run.executionProgress == "COMPLETE" && run.isPullRequestBuild != true
   }
 
   /// Whether an artifact is the result bundle of a test run.

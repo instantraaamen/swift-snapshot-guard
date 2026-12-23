@@ -110,6 +110,7 @@ struct APIDocument: Decodable {
     var name: String?
     var number: Int?
     var executionProgress: String?
+    var isPullRequestBuild: Bool?
     var fileName: String?
     var fileSize: Int?
     var downloadUrl: URL?

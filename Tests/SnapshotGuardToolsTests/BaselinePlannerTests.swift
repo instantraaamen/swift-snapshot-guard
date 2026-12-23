@@ -58,6 +58,59 @@ import Testing
     #expect(BaselinePlanner.parse(attachmentName: "recorded~Tests~../../profile.png") == nil)
   }
 
+  /// The counter and the UUID are taken off the name, and what is left has to be checked again:
+  /// ".." used to pass, and placing it deleted the whole snapshots directory.
+  @Test(arguments: [
+    "recorded~Tests~.._0_UUID", "recorded~Tests~._0_UUID", "recorded~Tests~_0_UUID",
+    "recorded~.~.._0_UUID", "recorded~.~profile_0_UUID.png", "recorded~../\u{301}x~a_0_UUID.png",
+    "recorded~Tests~../\u{301}a_0_UUID.png", "recorded~Tests~a\nb_0_UUID.png",
+    "recorded~Te\u{1B}[2Kst~a_0_UUID.png",
+  ])
+  func refusesNamesThatAreNotFileNames(name: String) {
+    let name = name.replacingOccurrences(of: "UUID", with: uuid)
+    #expect(BaselinePlanner.parse(attachmentName: name) == nil)
+  }
+
+  /// The snapshots directory lies among the sources of a test target. A Swift file placed there
+  /// ran in the next test run.
+  @Test func takesOnlyTheFileTypesOfReferences() {
+    let manifest = [
+      entry(
+        "Tests/test()",
+        [
+          "recorded~Tests~Extra_0_\(uuid).swift", "recorded~Tests~config_1_\(uuid)",
+          "recorded~Tests~value_2_\(uuid).json", "recorded~Tests~value_3_\(uuid).png",
+          "recorded~Tests~value_4_\(uuid).txt", "recorded~Tests~value_5_\(uuid).bin",
+        ])
+    ]
+    let plan = BaselinePlanner.plan(manifest: manifest)
+    #expect(plan.placements.map(\.fileName) == ["value.png", "value.txt", "value.bin"])
+    #expect(plan.skipped.first?.reason == "not a file type to take: swift")
+
+    let withJSON = BaselinePlanner.plan(manifest: manifest, fileExtensions: ["json"])
+    #expect(withJSON.placements.map(\.fileName) == ["value.json"])
+  }
+
+  @Test func doesNotReplaceADirectory() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let kept = root.appendingPathComponent("snapshots/Tests/a.png/kept.txt")
+    try FileManager.default.createDirectory(
+      at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data("kept".utf8).write(to: kept)
+    try Data("new".utf8).write(to: root.appendingPathComponent("exported.png"))
+
+    #expect(throws: CocoaError.self) {
+      try BaselinePlanner.place(
+        [
+          BaselinePlacement(
+            kind: .recorded, directory: "Tests", fileName: "a.png",
+            exportedFileName: "exported.png")
+        ], from: root, into: root.appendingPathComponent("snapshots"))
+    }
+    #expect(FileManager.default.fileExists(atPath: kept.path))
+  }
+
   @Test func takesRecordedSnapshotsAndSaysWhyTheRestIsLeftOut() {
     let plan = BaselinePlanner.plan(manifest: [
       entry(
