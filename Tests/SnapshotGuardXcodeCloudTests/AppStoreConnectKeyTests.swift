@@ -59,6 +59,23 @@ import Testing
     }
   }
 
+  /// Without a number the newest build used to be taken, whoever's code it had run.
+  @Test func takesTheBuildOfAPullRequestOnlyWhenAskedTo() throws {
+    func attributes(_ json: String) throws -> APIDocument.Attributes {
+      try JSONDecoder().decode(APIDocument.Attributes.self, from: Data(json.utf8))
+    }
+    let pull = try attributes(
+      #"{"number": 7, "executionProgress": "COMPLETE", "isPullRequestBuild": true}"#)
+    let main = try attributes(
+      #"{"number": 6, "executionProgress": "COMPLETE", "isPullRequestBuild": false}"#)
+    let running = try attributes(#"{"number": 8, "executionProgress": "RUNNING"}"#)
+    #expect(!XcodeCloud.matches(pull, build: nil))
+    #expect(XcodeCloud.matches(main, build: nil))
+    #expect(!XcodeCloud.matches(running, build: nil))
+    #expect(XcodeCloud.matches(pull, build: 7))
+    #expect(!XcodeCloud.matches(main, build: 7))
+  }
+
   @Test func picksTestResultArchives() {
     #expect(XcodeCloud.isTestResultArchive("Test-App-iOS-XCResult.zip"))
     #expect(!XcodeCloud.isTestResultArchive("App-build-for-testing-XCResult.zip"))

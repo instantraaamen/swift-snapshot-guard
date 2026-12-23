@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - An example, `Examples/SnapshotGuardExample`, to try recording, a failing comparison, `snapshot-guard fetch` and `snapshot-guard check` with.
+- `snapshot-guard fetch --file-extension`, to take the references of a strategy of your own.
+
+### Changed
+
+- `snapshot-guard fetch` takes only `png`, `txt` and `bin` files unless told otherwise, and lists every file it wrote.
+- `snapshot-guard fetch --xcode-cloud` passes over the builds of pull requests unless one is asked for with `--build`.
+
+### Security
+
+- An attachment name could make `snapshot-guard fetch` delete the snapshots directory or the one above it, or place a source file among the tests. Names are checked after the suffix of `xcresulttool` is removed, and a directory is never replaced.
+- Control characters in names are written out instead of being sent to the terminal.
 
 ## [0.1.0] - 2026-11-13
 

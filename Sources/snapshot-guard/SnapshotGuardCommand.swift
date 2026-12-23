@@ -57,11 +57,20 @@ struct Fetch: AsyncParsableCommand {
   @Option(name: .long, help: "The Xcode Cloud workflow name. Defaults to any workflow.")
   var workflow: String?
 
-  @Option(name: .long, help: "The Xcode Cloud build number. Defaults to the latest finished build.")
+  @Option(
+    name: .long,
+    help:
+      "The Xcode Cloud build number. Defaults to the latest finished build that is not of a pull request."
+  )
   var build: Int?
 
   @Option(name: .long, help: "Only take snapshots whose directory name ends with this text.")
   var directorySuffix: String?
+
+  @Option(
+    name: .long, parsing: .singleValue,
+    help: "Also take files of this type, for a strategy of your own. May be repeated.")
+  var fileExtension: [String] = []
 
   @Flag(name: .long, help: "Also take the snapshots that did not match their reference.")
   var includeMismatched = false
@@ -101,19 +110,26 @@ struct Fetch: AsyncParsableCommand {
     let exportDirectory = workspace.appendingPathComponent("attachments")
     let manifest = try XCResult.exportAttachments(from: bundle, to: exportDirectory)
     let plan = BaselinePlanner.plan(
-      manifest: manifest, includeMismatched: includeMismatched, directorySuffix: directorySuffix)
+      manifest: manifest, includeMismatched: includeMismatched, directorySuffix: directorySuffix,
+      fileExtensions: BaselinePlanner.defaultFileExtensions.union(fileExtension))
     let placements = plan.placements
     let snapshots = URL(fileURLWithPath: snapshotsDir)
 
     if verbose {
       for skipped in plan.skipped {
-        print("left out: \(skipped.name) (\(skipped.reason))")
+        print("left out: \(Report.printable(skipped.name)) (\(Report.printable(skipped.reason)))")
       }
     }
     let mismatched = plan.skipped.filter { $0.reason.hasPrefix("did not match") }.count
     if mismatched > 0 {
       print(
         "\(mismatched) snapshot(s) did not match their reference. Pass --include-mismatched to adopt them."
+      )
+    }
+    let otherTypes = plan.skipped.filter { $0.reason.hasPrefix("not a file type") }.count
+    if otherTypes > 0 {
+      print(
+        "\(otherTypes) attachment(s) are not of a file type to take. See them with --verbose, and add a type with --file-extension."
       )
     }
     if dryRun {
@@ -125,6 +141,7 @@ struct Fetch: AsyncParsableCommand {
     }
 
     let written = try BaselinePlanner.place(placements, from: exportDirectory, into: snapshots)
+    for file in written { print("wrote \(Report.relativePath(file, snapshots))") }
     let audit = try BaselineAudit.audit(files: written)
     Report.printIdenticalFiles(audit.identicalFiles, relativeTo: snapshots)
     Report.printUniformImages(audit.uniformImages, relativeTo: snapshots)
@@ -175,7 +192,9 @@ enum Report {
 
   static func printNameCollisions(_ groups: [[URL]], relativeTo root: URL) {
     for group in groups {
-      print("warning: \(group.count) snapshots share the file name \(group[0].lastPathComponent):")
+      print(
+        "warning: \(group.count) snapshots share the file name \(printable(group[0].lastPathComponent)):"
+      )
       for file in group { print("  \(relativePath(file, root))") }
     }
   }
@@ -190,13 +209,27 @@ enum Report {
     guard !environments.isEmpty else { return }
     print("warning: the snapshots were recorded in \(environments.count) different environments:")
     for (environment, files) in environments.sorted(by: { $0.value.count > $1.value.count }) {
-      print("  \(environment): \(files.count) file(s), such as \(relativePath(files[0], root))")
+      print(
+        "  \(printable(environment)): \(files.count) file(s), such as \(relativePath(files[0], root))"
+      )
     }
   }
 
-  private static func relativePath(_ file: URL, _ root: URL) -> String {
+  /// The text with its control characters written out. Names come from the test run, and one
+  /// with a line break or an escape sequence could make the list say something else.
+  static func printable(_ text: String) -> String {
+    text.unicodeScalars.reduce(into: "") { result, scalar in
+      if scalar.properties.generalCategory == .control {
+        result += "\\u{\(String(scalar.value, radix: 16))}"
+      } else {
+        result.unicodeScalars.append(scalar)
+      }
+    }
+  }
+
+  static func relativePath(_ file: URL, _ root: URL) -> String {
     let rootPath = root.standardizedFileURL.path + "/"
     let path = file.standardizedFileURL.path
-    return path.hasPrefix(rootPath) ? String(path.dropFirst(rootPath.count)) : path
+    return printable(path.hasPrefix(rootPath) ? String(path.dropFirst(rootPath.count)) : path)
   }
 }
