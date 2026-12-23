@@ -21,7 +21,7 @@ struct SnapshotGuardCommand: AsyncParsableCommand {
   static let configuration = CommandConfiguration(
     commandName: "snapshot-guard",
     abstract: "Bring snapshot references recorded on CI back into your repository.",
-    version: "0.1.0",
+    version: "0.1.1",
     subcommands: [Fetch.self, Check.self]
   )
 }

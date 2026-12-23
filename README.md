@@ -29,7 +29,7 @@ To try the whole flow before touching your own app, run the [example](Examples/S
 ## Installation
 
 ```swift
-.package(url: "https://github.com/instantraaamen/swift-snapshot-guard", from: "0.1.0")
+.package(url: "https://github.com/instantraaamen/swift-snapshot-guard", from: "0.1.1")
 ```
 
 Add the `SnapshotGuard` product to your test target. It needs Swift 6.2, and iOS 17, tvOS 17, visionOS 1 or macOS 14.

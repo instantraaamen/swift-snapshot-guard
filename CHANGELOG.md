@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-24
+
 ### Added
 
 - An example, `Examples/SnapshotGuardExample`, to try recording, a failing comparison, `snapshot-guard fetch` and `snapshot-guard check` with.
@@ -41,5 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `snapshot-guard check`, which reports identical, flat and colliding references and mixed recording environments.
 - The App Store Connect token is only sent to the host of the API over HTTPS. A page link that points elsewhere is refused.
 
-[Unreleased]: https://github.com/instantraaamen/swift-snapshot-guard/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/instantraaamen/swift-snapshot-guard/compare/0.1.1...HEAD
+[0.1.1]: https://github.com/instantraaamen/swift-snapshot-guard/compare/0.1.0...0.1.1
 [0.1.0]: https://github.com/instantraaamen/swift-snapshot-guard/releases/tag/0.1.0
